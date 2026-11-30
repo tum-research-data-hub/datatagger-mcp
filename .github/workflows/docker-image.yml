@@ -1,9 +1,19 @@
-name: Build and publish MCP Docker image
+name: Build and test
+
+# No image is published any more. The hosted deployment builds this library
+# from a submodule checkout (unified-researchdata-mcp/datatagger-proxy), and a
+# pushed image would be a second distribution path with its own licence
+# obligations. This workflow only proves the package installs and its entry
+# point starts.
 
 on:
   push:
+    branches: ["main"]
     tags:
       - "v*"
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -11,31 +21,44 @@ jobs:
 
     permissions:
       contents: read
-      packages: write
+
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          python-version: ${{ matrix.python-version }}
 
-      - name: Extract version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
-      - name: Build Docker image
+      - name: Install the package
         run: |
-          docker build \
-            -t ghcr.io/${{ github.repository }}/datatagger-mcp:${{ steps.version.outputs.VERSION }} \
-            -t ghcr.io/${{ github.repository }}/datatagger-mcp:latest \
-            .
+          python -m pip install --upgrade pip
+          pip install .
 
-      - name: Push Docker image
+      - name: Check the metadata (licence field, entry point)
         run: |
-          docker push ghcr.io/${{ github.repository }}/datatagger-mcp:${{ steps.version.outputs.VERSION }}
-          docker push ghcr.io/${{ github.repository }}/datatagger-mcp:latest
+          python - <<'PY'
+          import importlib.metadata as md
+          meta = md.metadata("datatagger-mcp")
+          print("version:", meta["Version"])
+          print("licence:", meta.get("License-Expression") or meta.get("License"))
+          assert meta["Version"], "no version"
+          assert meta.get("License-Expression") == "MIT", "licence field missing"
+          assert meta.get("License-File"), "LICENSE not packaged"
+          PY
+
+      - name: Entry point answers
+        run: datatagger-mcp --help
+
+      - name: Run the test suites (they are scripts, not pytest modules)
+        run: |
+          python tests/test_e2e_stdio.py
+          python tests/test_e2e_http.py
+
+      - name: Build the image (no push)
+        run: docker build -t datatagger-mcp:ci .

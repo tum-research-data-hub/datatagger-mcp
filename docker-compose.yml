@@ -1,32 +1,24 @@
-version: "3.8"
-
+# Single-user streamable-HTTP container for the DataTagger MCP library.
+#
+# This is NOT the hosted service. There is no /register, no per-user token and
+# no tool scope here: the container runs with one FDM_TOKEN for one user. The
+# multi-user deployment lives in unified-researchdata-mcp (datatagger-proxy).
+#
+#   FDM_TOKEN=... docker compose up -d
+#
+# Put a TLS terminator in front; the container itself speaks plain HTTP.
 services:
-  mcp-datatagger:
+  datatagger-mcp:
     build:
       context: .
     restart: unless-stopped
-    expose:
-      - "8000"
+    ports:
+      - "127.0.0.1:8000:8000"
     environment:
-      - FDM_BASE_URL=https://datatagger.ub.tum.de
-      - MCP_MODE=hosted
+      - FDM_BASE_URL=${FDM_BASE_URL:-https://datatagger.ub.tum.de}
+      - FDM_TOKEN=${FDM_TOKEN:?set FDM_TOKEN to your DataTagger API token}
       - MCP_PORT=8000
       - MCP_HOST=0.0.0.0
       - PYTHONUNBUFFERED=1
-
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - mcp-datatagger
-
-volumes:
-  caddy_data:
-  caddy_config:
+    command: ["datatagger-mcp", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
+    mem_limit: 256m

@@ -1,8 +1,14 @@
 # DataTagger MCP Library
 
-A pure MCP tool library for interacting with the TUM DataTagger API.
-This is a **library only** — no server, no HTTP handling, no Docker deployment.
-For the server/proxy layer, see [unified-researchdata-mcp](https://github.com/harrytyp/unified-researchdata-mcp).
+A pure MCP tool library for interacting with the TUM DataTagger API — 23 tools,
+no hosting logic. The multi-user service (registration, per-user tokens, tool
+scopes, audit) lives in
+[unified-researchdata-mcp](https://github.com/harrytyp/unified-researchdata-mcp)
+under `datatagger-proxy`; that is what serves `researchmcp.duckdns.org/dt`.
+
+The library also runs on its own: stdio for a local MCP client, or
+`--transport streamable-http` for a single-user HTTP endpoint with one
+`FDM_TOKEN`. A Dockerfile is included for that case.
 
 ## Features
 
@@ -101,8 +107,11 @@ pip install -e .
 
 ## Dependencies
 
-- `mcp[cli]>=2.2.0,<3` — MCP Python SDK v2, speaks protocol revision **2026-07-28**
-  (stateless core) and still serves every older revision from the same server
+- `mcp>=2.2.0,<3` — MCP Python SDK v2, speaks protocol revision **2026-07-28**
+  (stateless core) and still serves every older revision from the same server.
+  The `[cli]` extra is deliberately not used: the entry point parses arguments
+  with `argparse`, so typer, rich and the rest of the CLI stack would only be
+  dead weight.
 - `httpx>=0.28.0` — used for the DataTagger REST/TUS calls (independent of the
   SDK's own HTTP client)
 
@@ -117,6 +126,11 @@ datatagger-mcp --transport streamable-http --host 0.0.0.0 --port 8000
 # --stateful for the legacy session-based mode, --json-response to skip SSE
 ```
 
+This is a **single-user** endpoint: it takes one `FDM_TOKEN` from the
+environment and has no registration, no per-user token and no tool scopes. Do
+not expose it to untrusted users — everyone who reaches it acts with that one
+token. Use `datatagger-proxy` from the monorepo for multi-user operation.
+
 Programmatically:
 
 ```python
@@ -129,13 +143,28 @@ only; the allowed hosts live in `datatagger_mcp.api.ALLOWED_HOSTS`.
 
 ## Server / Proxy
 
-This library contains **only** the MCP tools. The server layer (registration, JWT auth,
-multi-user support, web UI) lives in a separate repository:
+The multi-user layer (registration, HMAC tokens, per-user tool scopes, three
+profiles, rate limits, audit log) lives in a separate repository:
 
-→ [harrytyp/unified-researchdata-mcp](https://github.com/harrytyp/unified-researchdata-mcp)
+→ [harrytyp/unified-researchdata-mcp](https://github.com/harrytyp/unified-researchdata-mcp), `datatagger-proxy/`
 
-The server imports this library via `from datatagger_mcp.api import mcp as mcp_server`.
+It imports this library via `from datatagger_mcp.api import mcp as mcp_server`,
+so a change here reaches the service on the next rebuild.
+
+## Container image
+
+This repository does **not** publish an image. The hosted deployment builds
+from a submodule checkout, and a second distribution path would carry its own
+licence-notice obligations for no gain. `docker compose up` still builds one
+locally for the single-user HTTP case.
 
 ## License
 
-MIT, see `LICENSE`.
+MIT, see `LICENSE`. Copyright (c) 2026 TUM Research Data Hub.
+
+Redistributions of this package must keep the `LICENSE` text. For the
+third-party components that come along at install time (certifi MPL-2.0,
+cryptography and python-multipart and opentelemetry-api under Apache-2.0, and
+the permissive MIT/BSD/PSF rest), see `THIRD-PARTY-NOTICES.md` in
+[unified-researchdata-mcp](https://github.com/harrytyp/unified-researchdata-mcp)
+whenever you redistribute a built artifact rather than the sources.
