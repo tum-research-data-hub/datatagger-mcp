@@ -2,7 +2,7 @@
 
 The tools are invoked in-process with sample arguments while ``httpx.AsyncClient.request``
 is replaced by a recorder. Each captured request is checked against the bundled
-OpenAPI document (``reference/openapi.json``, downloaded from
+OpenAPI document (``docs/openapi.json``, downloaded from
 https://datatagger.ub.tum.de/api/schema/):
 
 * the path + method exists in the spec,
@@ -33,7 +33,7 @@ import httpx
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC_CANDIDATES = [
     os.environ.get("DATATAGGER_OPENAPI", ""),
-    str(ROOT / "reference" / "openapi.json"),
+    str(ROOT / "docs" / "openapi.json"),
 ]
 SPEC_URL = "https://datatagger.ub.tum.de/api/schema/"
 SPEC_ACCEPT = "application/vnd.oai.openapi+json"
