@@ -55,10 +55,10 @@ jobs:
       - name: Entry point answers
         run: datatagger-mcp --help
 
-      - name: Run the test suites (they are scripts, not pytest modules)
+      - name: Run the test suites through pytest
         run: |
-          python tests/test_e2e_stdio.py
-          python tests/test_e2e_http.py
+          pip install pytest
+          pytest -q tests/test_suites.py
 
       - name: Build the image (no push)
         run: docker build -t datatagger-mcp:ci .

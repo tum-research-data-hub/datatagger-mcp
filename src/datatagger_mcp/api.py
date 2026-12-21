@@ -677,3 +677,7 @@ async def add_metadata_to_dataset(
             ctx=ctx,
         )
     )
+
+
+# Register the extended tool set on the same server instance.
+from . import tools_extra as _tools_extra  # noqa: E402,F401

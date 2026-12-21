@@ -120,7 +120,7 @@ async def main() -> int:
             check.check(client.protocol_version == "2026-07-28",
                         "URL client negotiates MCP 2026-07-28")
             tools = (await client.list_tools()).tools
-            check.check(len(tools) == 23, f"tools/list over HTTP exposes 23 tools (got {len(tools)})")
+            check.check(len(tools) == 36, f"tools/list over HTTP exposes 36 tools (got {len(tools)})")
             result = await client.call_tool("list_projects", {"limit": 3})
             text = "\n".join(c.text for c in result.content if getattr(c, "text", None))
             check.check(tool_ok(text) and PROJECT_ID in text,
@@ -129,8 +129,8 @@ async def main() -> int:
         print("\n-- raw 2026-07-28 requests, no handshake, no session --")
         resp, payload = rpc(url, "tools/list")
         names = [t["name"] for t in (payload or {}).get("result", {}).get("tools", [])]
-        check.check(resp.status_code == 200 and len(names) == 23,
-                    f"sessionless tools/list -> 200 with 23 tools (got {resp.status_code}, {len(names)})")
+        check.check(resp.status_code == 200 and len(names) == 36,
+                    f"sessionless tools/list -> 200 with 36 tools (got {resp.status_code}, {len(names)})")
         check.check("mcp-session-id" not in {k.lower() for k in resp.headers},
                     "no Mcp-Session-Id is issued (stateless)")
 

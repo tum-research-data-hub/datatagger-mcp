@@ -138,7 +138,9 @@ class StubHandler(BaseHTTPRequestHandler):
             else:
                 self._send(204)
         elif parts[0] == "uploads-dataset":
-            if len(parts) == 1:
+            if len(parts) == 2 and parts[1] in ("bulk-delete", "bulk-publish", "bulk-upgrade-metadata"):
+                self._send(200, {"detail": parts[1], "received": payload.get("uploads_datasets", [])})
+            elif len(parts) == 1:
                 if self.command == "GET":
                     self._send(200, {"count": 1, "results": [{"pk": DATASET_ID, "name": "stub-dataset"}]})
                 else:
@@ -155,8 +157,12 @@ class StubHandler(BaseHTTPRequestHandler):
                 self.end_headers()
             elif parts[2:] == ["version"]:
                 self._send(201, {"pk": VERSION_ID, "metadata": payload.get("metadata", [])})
-            elif parts[2:] in (["publish"], ["restore"]):
+            elif parts[2:] in (["publish"], ["restore"], ["lock"], ["unlock"]):
                 self._send(200, {"pk": parts[1], "detail": f"{parts[2]} ok"})
+            elif parts[2:] == ["ready-for-publication"]:
+                self._send(200, {"pk": parts[1], "ready_for_publication": payload.get("ready_for_publication")})
+            elif parts[2:] == ["metadata-templates"]:
+                self._send(200, {"count": 1, "results": [{"pk": "88888888-8888-4888-8888-888888888888", "name": "stub-metadata-template"}]})
             else:
                 self._send(204)
         elif parts[0] == "uploads-version":
@@ -167,6 +173,11 @@ class StubHandler(BaseHTTPRequestHandler):
                 self._send(200, b"stub-file-bytes")
             else:
                 self._send(405, {"detail": "Method not allowed"})
+        elif parts[0] == "metadata-template":
+            if len(parts) == 1:
+                self._send(200, {"count": 1, "results": [{"pk": "88888888-8888-4888-8888-888888888888", "name": "stub-metadata-template"}]})
+            else:
+                self._send(200, {"pk": parts[1], "name": "stub-metadata-template"})
         elif parts[0] == "metadata":
             self._send(200, {"count": 1, "results": [{"pk": VERSION_ID, "name": "stub-metadata"}]})
         else:

@@ -1,6 +1,6 @@
 # DataTagger MCP Library
 
-A pure MCP tool library for interacting with the TUM DataTagger API — 23 tools,
+A pure MCP tool library for interacting with the TUM DataTagger API — 36 tools,
 no hosting logic. The multi-user service (registration, per-user tokens, tool
 scopes, audit) lives in
 [unified-researchdata-mcp](https://github.com/harrytyp/unified-researchdata-mcp)
@@ -12,7 +12,7 @@ The library also runs on its own: stdio for a local MCP client, or
 
 ## Features
 
-23 MCP tools for DataTagger, logically grouped:
+36 MCP tools for DataTagger, logically grouped:
 
 ### Read (9 tools)
 - `search_datatagger` — Global search across projects, folders, datasets
@@ -32,11 +32,24 @@ The library also runs on its own: stdio for a local MCP client, or
 - `set_folder_permissions`
 - `add_metadata_to_dataset`
 
+### Locking (6 tools)
+- `lock_project` / `unlock_project`
+- `lock_folder` / `unlock_folder`
+- `lock_dataset` / `unlock_dataset`
+
+### Publication readiness & bulk operations (4 tools)
+- `mark_dataset_ready_for_publication`
+- `bulk_publish_datasets` / `bulk_delete_datasets` / `bulk_upgrade_metadata`
+
+### Metadata templates (3 tools)
+- `list_metadata_templates` / `get_metadata_template`
+- `list_dataset_metadata_templates`
+
 > **`create_dataset`** supports two modes — pass `folder_id` to place the dataset inside a folder
 > (appears under `/projects/.../folders/.../files/`), or omit it to create a free-standing draft
 > (appears under `/drafts/...`). See [Upload modes](#upload-modes) below.
 
-> Destructive operations (`delete_*`) require `confirm_danger=True`.
+> Destructive operations (`delete_*`, `bulk_delete_datasets`) require `confirm_danger=True`.
 
 ## Upload modes
 

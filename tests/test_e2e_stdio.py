@@ -1,7 +1,7 @@
 """End-to-end test: the real stdio MCP server against a stub DataTagger API.
 
 Runs the actual `datatagger-mcp` stdio server (MCP Python SDK v2) as a
-subprocess, drives it with the SDK's own `Client`, and checks all 23 tools
+subprocess, drives it with the SDK's own `Client`, and checks all 36 tools
 through the local stub in `dt_stub.py`. No real credentials, no writes against
 the real API.
 
@@ -56,7 +56,7 @@ async def main() -> int:
 
             tools = (await client.list_tools()).tools
             names = sorted(t.name for t in tools)
-            check.check(len(names) == 23, f"tools/list exposes 23 tools (got {len(names)})")
+            check.check(len(names) == 36, f"tools/list exposes 36 tools (got {len(names)})")
             ctx_leak = [t.name for t in tools if "ctx" in (t.input_schema.get("properties") or {})]
             check.check(not ctx_leak, "no tool leaks its `ctx` parameter into the input schema")
 
@@ -134,6 +134,55 @@ async def main() -> int:
             })
             check.check(tool_ok(out) and calls("POST", f"/uploads-dataset/{DATASET_ID}/version/"),
                         "add_metadata_to_dataset -> POST /uploads-dataset/{id}/version/")
+
+            print("\n-- extended tools: locking, publication, bulk, metadata templates --")
+            out = await run_tool(client, "lock_project", {"project_id": PROJECT_ID})
+            check.check(tool_ok(out) and calls("POST", f"/project/{PROJECT_ID}/lock/"),
+                        "lock_project -> POST /project/{id}/lock/")
+            out = await run_tool(client, "unlock_project", {"project_id": PROJECT_ID})
+            check.check(tool_ok(out) and calls("POST", f"/project/{PROJECT_ID}/unlock/"),
+                        "unlock_project -> POST /project/{id}/unlock/")
+            out = await run_tool(client, "lock_folder", {"folder_id": FOLDER_ID})
+            check.check(tool_ok(out) and calls("POST", f"/folder/{FOLDER_ID}/lock/"),
+                        "lock_folder -> POST /folder/{id}/lock/")
+            out = await run_tool(client, "unlock_folder", {"folder_id": FOLDER_ID})
+            check.check(tool_ok(out) and calls("POST", f"/folder/{FOLDER_ID}/unlock/"),
+                        "unlock_folder -> POST /folder/{id}/unlock/")
+            out = await run_tool(client, "lock_dataset", {"dataset_id": DATASET_ID})
+            check.check(tool_ok(out) and calls("POST", f"/uploads-dataset/{DATASET_ID}/lock/"),
+                        "lock_dataset -> POST /uploads-dataset/{id}/lock/")
+            out = await run_tool(client, "unlock_dataset", {"dataset_id": DATASET_ID})
+            check.check(tool_ok(out) and calls("POST", f"/uploads-dataset/{DATASET_ID}/unlock/"),
+                        "unlock_dataset -> POST /uploads-dataset/{id}/unlock/")
+            out = await run_tool(client, "mark_dataset_ready_for_publication",
+                                 {"dataset_id": DATASET_ID, "ready": True})
+            check.check(tool_ok(out) and calls("POST", f"/uploads-dataset/{DATASET_ID}/ready-for-publication/"),
+                        "mark_dataset_ready_for_publication -> POST /ready-for-publication/")
+            out = await run_tool(client, "bulk_publish_datasets",
+                                 {"dataset_ids": [DATASET_ID], "folder_id": FOLDER_ID})
+            check.check(tool_ok(out) and calls("POST", "/uploads-dataset/bulk-publish/"),
+                        "bulk_publish_datasets -> POST /bulk-publish/")
+            out = await run_tool(client, "bulk_upgrade_metadata", {"dataset_ids": [DATASET_ID]})
+            check.check(tool_ok(out) and calls("POST", "/uploads-dataset/bulk-upgrade-metadata/"),
+                        "bulk_upgrade_metadata -> POST /bulk-upgrade-metadata/")
+            before = len(calls())
+            out = await run_tool(client, "bulk_delete_datasets", {"dataset_ids": [DATASET_ID]})
+            check.check("confirm_danger" in out and len(calls()) == before,
+                        "bulk_delete_datasets without confirm_danger performs no HTTP call")
+            out = await run_tool(client, "bulk_delete_datasets",
+                                 {"dataset_ids": [DATASET_ID], "confirm_danger": True})
+            check.check(tool_ok(out) and calls("POST", "/uploads-dataset/bulk-delete/"),
+                        "bulk_delete_datasets(confirm_danger=True) -> POST /bulk-delete/")
+            out = await run_tool(client, "list_metadata_templates", {"limit": 5})
+            check.check(tool_ok(out) and calls("GET", "/metadata-template/"),
+                        "list_metadata_templates -> GET /metadata-template/")
+            out = await run_tool(client, "get_metadata_template",
+                                 {"template_id": "88888888-8888-4888-8888-888888888888"})
+            check.check(tool_ok(out) and calls("GET", "/metadata-template/88888888"),
+                        "get_metadata_template -> GET /metadata-template/{id}/")
+            out = await run_tool(client, "list_dataset_metadata_templates", {"dataset_id": DATASET_ID})
+            check.check(tool_ok(out) and calls("GET", f"/uploads-dataset/{DATASET_ID}/metadata-templates/"),
+                        "list_dataset_metadata_templates -> GET /{id}/metadata-templates/")
 
             print("\n-- destructive guard --")
             before = len(calls())
